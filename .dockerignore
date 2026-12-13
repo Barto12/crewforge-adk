@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.py[cod]
+.env
+.env.*
+dev_team/.env
+.adk/
+.adk_sessions.db*
+.crewforge_memory.json
+.pytest_cache/
+workspace_output/*
+!workspace_output/.gitkeep
+tests/
+.git/
+*.log
+README.md
+.gitignore

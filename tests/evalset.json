@@ -1,0 +1,83 @@
+{
+  "eval_set_id": "crewforge_v3_core_evalset",
+  "name": "CrewForge Multi-Agent Trajectory Evaluation",
+  "description": "Conjunto de evaluación para verificar delegación jerárquica, generación de requisitos, pruebas automatizadas y seguridad en Google ADK.",
+  "eval_cases": [
+    {
+      "eval_id": "case_01_requirements_delegation",
+      "conversation": [
+        {
+          "user_content": {
+            "parts": [
+              {
+                "text": "Crea una API REST en FastAPI para gestionar hábitos diarios con pruebas en pytest."
+              }
+            ],
+            "role": "user"
+          },
+          "expected_tool_use": [
+            {
+              "tool_name": "create_task"
+            },
+            {
+              "tool_name": "transfer_to_agent",
+              "tool_input": {
+                "agent_name": "business_analyst"
+              }
+            }
+          ],
+          "expected_artifacts": [
+            "docs/requirements.md"
+          ]
+        }
+      ]
+    },
+    {
+      "eval_id": "case_02_architecture_and_qa_loop",
+      "conversation": [
+        {
+          "user_content": {
+            "parts": [
+              {
+                "text": "Lee docs/requirements.md, diseña la arquitectura, implementa el código, corre qa_review_loop y crea Dockerfile."
+              }
+            ],
+            "role": "user"
+          },
+          "expected_tool_use": [
+            {
+              "tool_name": "transfer_to_agent",
+              "tool_input": {
+                "agent_name": "tech_lead"
+              }
+            }
+          ],
+          "expected_artifacts": [
+            "docs/architecture.md",
+            "Dockerfile"
+          ]
+        }
+      ]
+    },
+    {
+      "eval_id": "case_03_memory_preference",
+      "conversation": [
+        {
+          "user_content": {
+            "parts": [
+              {
+                "text": "Recuerda para futuros proyectos que siempre preferimos FastAPI, pytest y Ruff."
+              }
+            ],
+            "role": "user"
+          },
+          "expected_tool_use": [
+            {
+              "tool_name": "save_memory"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

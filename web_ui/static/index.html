@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CrewForge — DevNexAI.com</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="toggleSidebarBtn" class="icon-btn" title="Mostrar u ocultar panel lateral" aria-label="Alternar sidebar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+      </button>
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-name">CrewForge</span>
+      </div>
+      <span class="crumb-sep">/</span>
+      <div class="project-switcher">
+        <select id="projectSelect" class="project-select" title="Proyecto activo"></select>
+        <button id="newProjectBtn" class="icon-btn icon-btn-sm" title="Crear nuevo proyecto" aria-label="Nuevo proyecto">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <div id="statusBadge" class="status-pill" title="Estado de API y modelo">
+        <span class="status-dot"></span>
+        <span id="statusText">Verificando</span>
+        <span class="status-sep">·</span>
+        <span id="modelBadge">—</span>
+      </div>
+
+      <button id="cmdPaletteBtn" class="btn-kbd hide-xs" title="Paleta de comandos (Ctrl+K)">Ctrl K</button>
+
+      <button id="deployBtn" class="icon-btn" title="Desplegar a GitHub o Google Cloud Run" aria-label="Deploy">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg>
+      </button>
+
+      <button id="exportReportBtn" class="icon-btn" title="Exportar Reporte Ejecutivo (.md)" aria-label="Reporte ejecutivo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+      </button>
+
+      <a id="exportZipBtn" class="icon-btn" href="/api/project/export" title="Descargar proyecto (.zip)" aria-label="Descargar ZIP">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      </a>
+
+      <button id="themeToggleBtn" class="icon-btn" title="Cambiar tema claro/oscuro" aria-label="Cambiar tema">
+        <svg id="themeIconSun" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        <svg id="themeIconMoon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
+
+      <button id="settingsBtn" class="icon-btn" title="Ajustes de modelo y cuota" aria-label="Ajustes">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+
+      <button id="toggleInspectorBtn" class="icon-btn mobile-only-btn" title="Abrir panel de Grafo, Kanban y Consola" aria-label="Alternar inspector">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+      </button>
+
+      <button id="newSessionBtn" class="btn-ghost" title="Iniciar nueva sesión"><span class="hide-xs">Nueva </span>sesión</button>
+    </div>
+  </header>
+
+  <div id="apiWarning" class="warning-banner hidden">
+    <span>Falta <code>GOOGLE_API_KEY</code> en <code>.env</code>. Copia <code>.env.example</code> a <code>.env</code>, agrega tu clave y reinicia el servidor.</span>
+  </div>
+
+  <div id="drawerBackdrop" class="drawer-backdrop hidden"></div>
+
+  <main id="workspaceLayout" class="layout">
+    <!-- Sidebar colapsable -->
+    <aside id="sidebarPanel" class="sidebar">
+      <section class="sidebar-section">
+        <div class="section-head">
+          <h2>Equipo</h2>
+          <span class="section-meta">9</span>
+        </div>
+        <ul id="teamList" class="team-list"></ul>
+      </section>
+
+      <section class="sidebar-section sidebar-sessions">
+        <div class="section-head">
+          <h2>Sesiones</h2>
+          <button id="refreshSessionsBtn" class="icon-btn icon-btn-sm" title="Actualizar sesiones" aria-label="Actualizar sesiones">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          </button>
+        </div>
+        <ul id="sessionList" class="session-list">
+          <li class="empty-state">Sin sesiones guardadas.</li>
+        </ul>
+      </section>
+
+      <section class="sidebar-section sidebar-files">
+        <div class="section-head">
+          <h2>Archivos</h2>
+          <button id="refreshFilesBtn" class="icon-btn icon-btn-sm" title="Actualizar archivos" aria-label="Actualizar archivos">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          </button>
+        </div>
+        <div id="fileList" class="file-list">
+          <div class="empty-state">Sin archivos todavía.</div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Chat editorial central -->
+    <section class="chat-panel">
+      <div id="chatMessages" class="chat-messages">
+        <div class="welcome-state">
+          <div class="welcome-kicker">CrewForge · Multi-Agent Engineering · Created by DevNexAI.com by Nazir Rosas</div>
+          <h2>¿Qué construimos hoy?</h2>
+          <p>
+            Describe el producto o feature. El Engineering Manager coordinará al Analista, Tech Lead,
+            Seniors, Juniors, DevOps y QA Loop con trazabilidad en tiempo real.
+          </p>
+          <div class="prompt-grid">
+            <button class="prompt-card" data-prompt="Crea una API REST con FastAPI y SQLite para gestionar hábitos diarios (CRUD, racha de días, /health), pruebas en pytest, Dockerfile, docker-compose.yml y CI en GitHub Actions. Usa todo el equipo y qa_review_loop.">
+              <span class="prompt-title">API REST HabitTracker</span>
+              <span class="prompt-sub">FastAPI · SQLite · pytest · Docker · CI</span>
+            </button>
+            <button class="prompt-card" data-prompt="Crea una aplicación CLI en Python puro llamada TaskTimer para registrar tareas con tiempo dedicado, etiquetas y exportar reportes en Markdown y CSV, con pruebas en pytest, Dockerfile y commit en Git.">
+              <span class="prompt-title">CLI TaskTimer</span>
+              <span class="prompt-sub">Python puro · CSV/MD · pytest · Git</span>
+            </button>
+            <button class="prompt-card" data-prompt="Revisa docs/requirements.md en el proyecto activo y continúa construyendo la arquitectura, código, pruebas y configuración DevOps pendiente.">
+              <span class="prompt-title">Continuar proyecto</span>
+              <span class="prompt-sub">Retomar desde docs/requirements.md</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="composerDropZone" class="composer-wrap">
+        <form id="chatForm" class="composer">
+          <input id="fileUploadInput" type="file" class="hidden" />
+          <button id="uploadFileBtn" type="button" class="icon-btn" title="Subir archivo o .zip como contexto (o arrastra aquí)" aria-label="Subir archivo">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+          </button>
+          <textarea
+            id="chatInput"
+            rows="1"
+            placeholder="Describe lo que quieres construir o arrastra un archivo/.zip aquí…"
+            required
+          ></textarea>
+          <div class="composer-actions">
+            <button id="stopBtn" type="button" class="btn-stop hidden">Detener</button>
+            <button id="sendBtn" type="submit" class="btn-send" aria-label="Enviar">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+            </button>
+          </div>
+        </form>
+        <div class="composer-credit">
+          Created by <a href="https://DevNexAI.com" target="_blank" rel="noopener">DevNexAI.com</a> · By Nazir Rosas
+        </div>
+      </div>
+    </section>
+
+    <!-- Divisor arrastrable -->
+    <div id="splitHandle" class="split-handle" title="Arrastra para ajustar el ancho del panel"></div>
+
+    <!-- Inspector derecho: Grafo + Kanban + Código -->
+    <aside id="inspectorPanel" class="inspector">
+      <div class="inspector-tabs">
+        <button class="tab active" data-tab="graph">Grafo</button>
+        <button class="tab" data-tab="preview">Preview</button>
+        <button class="tab" data-tab="board">Kanban</button>
+        <button class="tab" data-tab="viewer">Código</button>
+        <button class="tab" data-tab="console">Consola</button>
+        <div class="tab-spacer"></div>
+        <button id="expandInspectorBtn" class="icon-btn icon-btn-sm" title="Ampliar o restaurar inspector" aria-label="Ampliar panel">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+        </button>
+      </div>
+
+      <!-- Tab: Grafo en Vivo -->
+      <div id="tab-graph" class="tab-pane active">
+        <div class="pane-head">
+          <div class="pane-head-left">
+            <span id="liveFlowState" class="flow-pill">En espera</span>
+            <span id="tokenSummaryPill" class="flow-pill" title="Tokens consumidos y ahorro por Context Cache">0 tok</span>
+          </div>
+          <button id="resetGraphBtn" class="btn-text">Limpiar</button>
+        </div>
+
+        <div class="graph-stage">
+          <svg id="agentGraphSvg" viewBox="0 0 700 415" preserveAspectRatio="xMidYMid meet"></svg>
+        </div>
+
+        <div id="nodeDetailCard" class="detail-card">
+          <div class="detail-title">Selecciona un nodo</div>
+          <div class="detail-desc">Haz clic en cualquier agente del grafo o del panel lateral para ver su especialidad, operaciones y tiempo activo.</div>
+        </div>
+
+        <div class="handoff-panel">
+          <div class="section-head">
+            <h2>Traspasos</h2>
+            <span id="handoffCount" class="section-meta">0</span>
+          </div>
+          <ul id="handoffLog" class="handoff-log">
+            <li class="empty-state">Sin traspasos registrados todavía.</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Tab: Replit-style Harness (Preview, Verify & Checkpoints) -->
+      <div id="tab-preview" class="tab-pane">
+        <div class="pane-head">
+          <div class="pane-head-left">
+            <button id="runPreviewBtn" class="btn-solid btn-xs">▶ Run App</button>
+            <button id="stopPreviewBtn" class="btn-stop btn-xs hidden">■ Stop</button>
+            <button id="verifyHarnessBtn" class="btn-ghost btn-xs">✓ Verify</button>
+            <button id="createCheckpointBtn" class="btn-ghost btn-xs">⚑ Checkpoint</button>
+          </div>
+          <a id="openPreviewLink" class="btn-text hidden" href="http://127.0.0.1:8090" target="_blank" rel="noopener">Abrir ↗</a>
+        </div>
+
+        <div id="previewStage" class="preview-stage">
+          <div id="previewEmpty" class="empty-state">Pulsa <strong>▶ Run App</strong> para ejecutar el proyecto generado y verlo aquí en vivo (FastAPI o HTML estático).</div>
+          <iframe id="previewIframe" class="preview-iframe hidden" sandbox="allow-scripts allow-forms allow-same-origin" title="Live App Preview"></iframe>
+        </div>
+
+        <div class="preview-logs-box">
+          <div class="pane-head">
+            <span class="viewer-path">Logs del Preview</span>
+            <button id="autoFixPreviewBtn" class="btn-text hidden" style="color:var(--warn);">⚡ Arreglar con el equipo</button>
+          </div>
+          <pre id="previewLogsPre" class="preview-logs-pre">Sin logs activos.</pre>
+        </div>
+
+        <div id="verifyCard" class="verify-card hidden">
+          <div class="section-head" style="padding:0 0 6px 0;">
+            <h2>Verificación Automática</h2>
+            <span id="verifyBadge" class="section-meta">—</span>
+          </div>
+          <ul id="verifyList" class="verify-list"></ul>
+        </div>
+
+        <div class="checkpoint-panel">
+          <div class="section-head">
+            <h2>Checkpoints (Rollback)</h2>
+            <span id="checkpointCount" class="section-meta">0</span>
+          </div>
+          <ul id="checkpointList" class="checkpoint-list">
+            <li class="empty-state">Sin checkpoints todavía. Pulsa ⚑ Checkpoint para guardar un punto de restauración.</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Tab: Kanban -->
+      <div id="tab-board" class="tab-pane">
+        <div class="pane-head">
+          <div id="boardSummary" class="board-summary">0 tareas</div>
+          <button id="refreshBoardBtn" class="icon-btn icon-btn-sm" title="Actualizar tablero" aria-label="Actualizar tablero">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          </button>
+        </div>
+        <div id="boardContainer" class="board-list">
+          <div class="empty-state">Las tareas aparecerán aquí cuando el equipo empiece.</div>
+        </div>
+      </div>
+
+      <!-- Tab: Visor / Editor de Código -->
+      <div id="tab-viewer" class="tab-pane">
+        <div class="pane-head">
+          <span id="viewerFileName" class="viewer-path">Sin archivo seleccionado</span>
+          <div class="pane-head-left">
+            <button id="editCodeBtn" class="btn-text hidden">Editar</button>
+            <button id="saveCodeBtn" class="btn-text hidden" style="color:var(--ok);">Guardar</button>
+            <button id="copyCodeBtn" class="btn-text hidden">Copiar</button>
+          </div>
+        </div>
+        <div id="codeViewer" class="code-viewer-wrap">
+          <div class="empty-state">Haz clic en un archivo del panel lateral para inspeccionarlo aquí.</div>
+        </div>
+        <textarea id="codeEditor" class="code-editor hidden" spellcheck="false"></textarea>
+      </div>
+
+      <!-- Tab: Consola & Git Diff -->
+      <div id="tab-console" class="tab-pane">
+        <div class="pane-head">
+          <span class="viewer-path">Consola de comandos</span>
+          <div class="pane-head-left">
+            <button id="runPytestBtn" class="btn-text" style="color:var(--ok);">▶ pytest</button>
+            <button id="clearConsoleBtn" class="btn-text">Limpiar</button>
+          </div>
+        </div>
+        <div id="consoleOutputList" class="console-list">
+          <div class="empty-state">Las salidas de pytest y comandos aparecerán aquí en tiempo real.</div>
+        </div>
+
+        <div class="pane-head" style="margin-top:4px;">
+          <span class="viewer-path">Git Diff del proyecto</span>
+          <button id="refreshDiffBtn" class="btn-text">Actualizar</button>
+        </div>
+        <div id="gitDiffViewer" class="diff-viewer">
+          <div class="empty-state">Sin cambios Git pendientes.</div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Modal de Ajustes -->
+  <div id="settingsModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>Ajustes</h2>
+        <button id="closeSettingsBtn" class="icon-btn icon-btn-sm" aria-label="Cerrar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="settingsForm" class="settings-form">
+        <label>
+          <span>Proveedor LLM (Leads & Seniors)</span>
+          <select id="providerSelect" class="modal-select"></select>
+        </label>
+        <label id="customBaseUrlRow" class="hidden">
+          <span>Custom Base URL (Ollama / DeepSeek / xAI / Azure)</span>
+          <input id="customBaseUrlInput" type="text" placeholder="http://127.0.0.1:11434/v1" />
+        </label>
+        <label>
+          <span id="byokLabel">API Key temporal (BYOK — solo memoria del navegador)</span>
+          <input id="byokInput" type="password" placeholder="Pega tu API Key del proveedor seleccionado" autocomplete="off" />
+        </label>
+        <label>
+          <span>Proveedor Híbrido para Juniors & QA (opcional)</span>
+          <select id="devProviderSelect" class="modal-select"></select>
+        </label>
+        <label>
+          <span>Modelo Leads & Seniors</span>
+          <input id="leadModelInput" type="text" placeholder="gemini-3.5-flash-lite" />
+        </label>
+        <label>
+          <span>Modelo Juniors & QA</span>
+          <input id="devModelInput" type="text" placeholder="gemini-3.5-flash-lite" />
+        </label>
+        <label>
+          <span>Pausa entre llamadas LLM (seg) · Free Tier: 4.2, Pago: 0</span>
+          <input id="intervalInput" type="number" step="0.1" min="0" max="30" />
+        </label>
+        <label>
+          <span>Preset del Equipo</span>
+          <select id="presetSelect" class="modal-select"></select>
+        </label>
+        <label class="checkbox-row">
+          <input id="hitlCheckbox" type="checkbox" />
+          <span>Modo Aprobación Humana (HITL) antes de comandos/commits</span>
+        </label>
+        <label class="checkbox-row">
+          <input id="dockerSandboxCheckbox" type="checkbox" />
+          <span>Sandbox Docker aislado para run_command (--network=none)</span>
+        </label>
+        <div class="memory-box">
+          <div class="section-head" style="padding:0 0 6px 0;">
+            <h2>Memoria a largo plazo</h2>
+          </div>
+          <div class="memory-add-row">
+            <input id="memoryInput" type="text" placeholder="Ej. Usar siempre FastAPI + pytest + Ruff" />
+            <button type="button" id="addMemoryBtn" class="btn-ghost">+</button>
+          </div>
+          <ul id="memoryList" class="memory-list"></ul>
+        </div>
+        <div class="modal-actions">
+          <button type="button" id="cancelSettingsBtn" class="btn-ghost">Cancelar</button>
+          <button type="submit" class="btn-solid">Guardar cambios</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal de Deploy (GitHub + Cloud Run) -->
+  <div id="deployModal" class="modal-backdrop hidden">
+    <div class="modal-card" style="width:min(540px,94vw);">
+      <div class="modal-head">
+        <h2>Desplegar Proyecto</h2>
+        <button id="closeDeployBtn" class="icon-btn icon-btn-sm" aria-label="Cerrar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="settings-form">
+        <div class="deploy-block">
+          <div class="pane-head">
+            <span class="viewer-path">Google Cloud Run</span>
+            <button type="button" id="copyCloudRunBtn" class="btn-text">Copiar</button>
+          </div>
+          <pre id="cloudRunCmdPre" class="deploy-pre">Cargando…</pre>
+        </div>
+        <div class="deploy-block">
+          <div class="pane-head">
+            <span class="viewer-path">Publicar en GitHub</span>
+            <button type="button" id="copyGithubCmdBtn" class="btn-text">Copiar</button>
+          </div>
+          <pre id="githubCmdPre" class="deploy-pre">Cargando…</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Paleta de Comandos (Ctrl+K) -->
+  <div id="cmdPaletteModal" class="modal-backdrop hidden">
+    <div class="cmd-card">
+      <input id="cmdSearchInput" class="cmd-input" type="text" placeholder="Buscar acción, archivo, agente o preset…" autocomplete="off" />
+      <ul id="cmdResultList" class="cmd-list"></ul>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
