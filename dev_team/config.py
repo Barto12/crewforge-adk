@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import os
 import re
 import time
@@ -57,6 +58,10 @@ WORKSPACE_DIR: Path = BASE_WORKSPACE_DIR
 
 PROJECTS_DIR: Path = BASE_WORKSPACE_DIR / "projects"
 _active_project: str = "default"
+_current_user_var: contextvars.ContextVar[str] = contextvars.ContextVar(
+    "crewforge_user_id", default="local-user"
+)
+_user_active_projects: dict[str, str] = {}
 
 SESSION_DB_PATH: Path = PROJECT_ROOT / ".adk_sessions.db"
 SESSION_DB_URL: str = os.getenv(
@@ -87,34 +92,72 @@ def sanitize_project_name(name: str) -> str:
     return cleaned or "default"
 
 
+def get_current_user() -> str:
+    return _current_user_var.get()
+
+
+def set_current_user(user_id: str) -> contextvars.Token[str]:
+    clean = user_id.strip() or "local-user"
+    return _current_user_var.set(clean)
+
+
+def _user_base_dir() -> Path:
+    uid = get_current_user()
+    if uid == "local-user" and not IS_PRODUCTION:
+        return BASE_WORKSPACE_DIR
+    safe_uid = sanitize_project_name(uid)[:48]
+    target = (BASE_WORKSPACE_DIR / "users" / safe_uid).resolve()
+    target.mkdir(parents=True, exist_ok=True)
+    return target
+
+
+def get_memory_file() -> Path:
+    uid = get_current_user()
+    if uid == "local-user" and not IS_PRODUCTION:
+        return MEMORY_FILE
+    return _user_base_dir() / ".crewforge_memory.json"
+
+
 def get_active_project() -> str:
-    return _active_project
+    uid = get_current_user()
+    if uid == "local-user" and not IS_PRODUCTION:
+        return _active_project
+    return _user_active_projects.get(uid, "default")
 
 
 def set_active_project(name: str) -> str:
-    """Cambia el proyecto activo dentro de workspace_output/."""
+    """Cambia el proyecto activo dentro del workspace aislado del usuario."""
     global _active_project
     slug = sanitize_project_name(name)
-    _active_project = slug
+    uid = get_current_user()
+    if uid == "local-user" and not IS_PRODUCTION:
+        _active_project = slug
+    else:
+        _user_active_projects[uid] = slug
     get_workspace_dir().mkdir(parents=True, exist_ok=True)
-    return _active_project
+    return slug
 
 
 def get_workspace_dir() -> Path:
-    """Devuelve la ruta absoluta del proyecto activo."""
-    if _active_project == "default":
-        BASE_WORKSPACE_DIR.mkdir(parents=True, exist_ok=True)
-        return BASE_WORKSPACE_DIR
-    target = (PROJECTS_DIR / _active_project).resolve()
+    """Devuelve la ruta absoluta del proyecto activo (aislado por usuario en producción)."""
+    base = _user_base_dir()
+    proj = get_active_project()
+    if proj == "default":
+        base.mkdir(parents=True, exist_ok=True)
+        return base
+    projects_root = PROJECTS_DIR if base == BASE_WORKSPACE_DIR else (base / "projects")
+    target = (projects_root / proj).resolve()
     target.mkdir(parents=True, exist_ok=True)
     return target
 
 
 def list_projects() -> list[str]:
-    """Lista los proyectos disponibles ('default' más los creados en projects/)."""
+    """Lista los proyectos disponibles del usuario actual."""
+    base = _user_base_dir()
+    projects_root = PROJECTS_DIR if base == BASE_WORKSPACE_DIR else (base / "projects")
     projects = ["default"]
-    if PROJECTS_DIR.exists():
-        for entry in sorted(PROJECTS_DIR.iterdir()):
+    if projects_root.exists():
+        for entry in sorted(projects_root.iterdir()):
             if entry.is_dir() and not entry.name.startswith("."):
                 projects.append(entry.name)
     return projects

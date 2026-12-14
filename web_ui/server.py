@@ -10,8 +10,10 @@ import hmac
 import io
 import json
 import os
+import time
 import uuid
 import zipfile
+from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, AsyncGenerator
@@ -181,6 +183,33 @@ MAX_ZIP_UNCOMPRESSED_BYTES = 50 * 1024 * 1024
 MAX_PROJECT_STORAGE_BYTES = 50 * 1024 * 1024
 MAX_ZIP_FILES = 500
 
+RATE_WINDOW_SEC = 60.0
+RATE_LIMIT_GENERAL = 120
+RATE_LIMIT_HEAVY = 25
+HEAVY_PREFIXES = ("/api/chat/stream", "/api/files/upload", "/api/settings")
+_ip_hits_general: dict[str, deque[float]] = defaultdict(deque)
+_ip_hits_heavy: dict[str, deque[float]] = defaultdict(deque)
+
+
+def _check_ip_rate_limit(client_ip: str, path: str) -> bool:
+    now = time.monotonic()
+    cutoff = now - RATE_WINDOW_SEC
+    q = _ip_hits_general[client_ip]
+    while q and q[0] < cutoff:
+        q.popleft()
+    if len(q) >= RATE_LIMIT_GENERAL:
+        return False
+    q.append(now)
+
+    if any(path.startswith(p) for p in HEAVY_PREFIXES):
+        hq = _ip_hits_heavy[client_ip]
+        while hq and hq[0] < cutoff:
+            hq.popleft()
+        if len(hq) >= RATE_LIMIT_HEAVY:
+            return False
+        hq.append(now)
+    return True
+
 
 def _dir_size_bytes(path: Path) -> int:
     total = 0
@@ -198,6 +227,23 @@ def _dir_size_bytes(path: Path) -> int:
 @app.middleware("http")
 async def security_and_auth_middleware(request: Request, call_next: Any) -> Any:
     path = request.url.path
+    if path.startswith("/api/"):
+        forwarded = request.headers.get("x-forwarded-for", "")
+        client_ip = (
+            forwarded.split(",")[0].strip()
+            if forwarded
+            else (request.client.host if request.client else "unknown")
+        )
+        if not _check_ip_rate_limit(client_ip, path):
+            return JSONResponse(
+                status_code=429,
+                headers={"Retry-After": "60"},
+                content={
+                    "status": "error",
+                    "message": "Demasiadas solicitudes desde esta IP. Intenta de nuevo en 1 minuto.",
+                },
+            )
+
     if team_config.AUTH_TOKEN and path.startswith("/api/"):
         auth_header = request.headers.get("authorization", "")
         token = (
@@ -211,7 +257,16 @@ async def security_and_auth_middleware(request: Request, call_next: Any) -> Any:
                 content={"status": "error", "message": "No autorizado. Proporciona un token válido."},
             )
 
-    response = await call_next(request)
+    req_uid = _resolve_user_id(
+        request.headers.get("x-goog-authenticated-user-email"),
+        request.headers.get("x-user-id"),
+    )
+    user_token = team_config.set_current_user(req_uid)
+    try:
+        response = await call_next(request)
+    finally:
+        team_config._current_user_var.reset(user_token)
+
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
     response.headers.setdefault("Referrer-Policy", "no-referrer")

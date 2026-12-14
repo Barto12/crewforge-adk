@@ -56,6 +56,18 @@ const state = {
 localStorage.setItem("crewforge_client_id", state.clientId);
 localStorage.setItem("adk_session_id", state.sessionId);
 
+// Inyecta automáticamente X-User-Id en todas las llamadas /api/* para aislar workspace y sesiones por visitante
+const _nativeFetch = window.fetch.bind(window);
+window.fetch = (input, init = {}) => {
+  const url = typeof input === "string" ? input : input?.url || "";
+  if (url.startsWith("/api/")) {
+    const headers = new Headers(init.headers || {});
+    if (!headers.has("X-User-Id")) headers.set("X-User-Id", state.clientId);
+    return _nativeFetch(input, { ...init, headers });
+  }
+  return _nativeFetch(input, init);
+};
+
 const els = {
   layout: document.getElementById("workspaceLayout"),
   toggleSidebarBtn: document.getElementById("toggleSidebarBtn"),

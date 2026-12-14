@@ -83,13 +83,23 @@ def run_command(command: str, timeout_seconds: int = 60) -> dict[str, Any]:
             }
 
         try:
+            scrubbed_env = {
+                "PATH": os.environ.get("PATH", ""),
+                "HOME": str(cwd),
+                "PYTHONDONTWRITEBYTECODE": "1",
+                "PYTHONPATH": str(cwd),
+            }
+            if os.name == "nt" and "SYSTEMROOT" in os.environ:
+                scrubbed_env["SYSTEMROOT"] = os.environ["SYSTEMROOT"]
+
             completed = subprocess.run(
                 cmd_argv,
                 cwd=str(cwd),
                 shell=False,
+                env=scrubbed_env,
                 capture_output=True,
                 text=True,
-                timeout=safe_timeout,
+                timeout=min(safe_timeout, 30),
             )
             return {
                 "status": "success" if completed.returncode == 0 else "failed",

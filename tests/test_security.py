@@ -103,3 +103,34 @@ def test_prod_shell_allowlist_blocks_arbitrary_commands(
     assert shell_mod.run_command("pytest; whoami")["status"] == "error"
     assert shell_mod.run_command("python -c 'print(1)'")["status"] == "error"
 
+
+def test_per_user_workspace_isolation_and_ip_rate_limit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from web_ui.server import _check_ip_rate_limit, _ip_hits_general, _ip_hits_heavy
+
+    monkeypatch.setattr(config, "BASE_WORKSPACE_DIR", tmp_path)
+    monkeypatch.setattr(config, "PROJECTS_DIR", tmp_path / "projects")
+    monkeypatch.setattr(config, "IS_PRODUCTION", True)
+
+    tok_a = config.set_current_user("visitor-alpha")
+    try:
+        write_file("secret.txt", "solo alpha")
+        assert read_file("secret.txt")["content"] == "solo alpha"
+    finally:
+        config._current_user_var.reset(tok_a)
+
+    tok_b = config.set_current_user("visitor-beta")
+    try:
+        assert read_file("secret.txt")["status"] == "error"
+    finally:
+        config._current_user_var.reset(tok_b)
+
+    # Rate limit por IP en endpoints pesados (25 req/min)
+    _ip_hits_general.clear()
+    _ip_hits_heavy.clear()
+    for _ in range(25):
+        assert _check_ip_rate_limit("203.0.113.9", "/api/files/upload") is True
+    assert _check_ip_rate_limit("203.0.113.9", "/api/files/upload") is False
+
+

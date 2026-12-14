@@ -10,7 +10,7 @@ from dev_team import config
 
 
 def _load_memories() -> list[dict[str, Any]]:
-    mf = config.MEMORY_FILE
+    mf = config.get_memory_file()
     if not mf.exists():
         return []
     try:
@@ -20,7 +20,7 @@ def _load_memories() -> list[dict[str, Any]]:
 
 
 def _save_memories(items: list[dict[str, Any]]) -> None:
-    mf = config.MEMORY_FILE
+    mf = config.get_memory_file()
     mf.parent.mkdir(parents=True, exist_ok=True)
     mf.write_text(json.dumps(items, indent=2, ensure_ascii=False), encoding="utf-8")
 
