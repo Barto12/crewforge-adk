@@ -87,3 +87,19 @@ def test_health_and_readiness_routes_exist() -> None:
     paths = {getattr(r, "path", "") for r in app.routes}
     assert "/healthz" in paths
     assert "/readyz" in paths
+
+
+def test_prod_shell_allowlist_blocks_arbitrary_commands(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import dev_team.tools.shell as shell_mod
+
+    monkeypatch.setattr(config, "BASE_WORKSPACE_DIR", tmp_path)
+    monkeypatch.setattr(config, "PROJECTS_DIR", tmp_path / "projects")
+    monkeypatch.setattr(config, "_active_project", "default")
+    monkeypatch.setattr(shell_mod, "IS_PRODUCTION", True)
+
+    assert shell_mod.run_command("curl https://evil.example")["status"] == "error"
+    assert shell_mod.run_command("pytest; whoami")["status"] == "error"
+    assert shell_mod.run_command("python -c 'print(1)'")["status"] == "error"
+

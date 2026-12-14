@@ -17,6 +17,7 @@ const FOLDER_ICON_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentCol
 const TOOL_ICON_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>`;
 
 const state = {
+  clientId: localStorage.getItem("crewforge_client_id") || `visitor-${Math.random().toString(36).slice(2, 10)}`,
   sessionId: localStorage.getItem("adk_session_id") || `session-${Math.random().toString(36).slice(2, 10)}`,
   theme: localStorage.getItem("adk_theme") || "dark",
   team: [],
@@ -33,7 +34,7 @@ const state = {
   inspectorExpanded: false,
   totalTokens: 0,
   totalCachedTokens: 0,
-  byokKeys: JSON.parse(sessionStorage.getItem("crewforge_byok_map") || "{}"),
+  byokKeys: {},
   providers: [],
   filesCache: [],
   presets: [],
@@ -52,6 +53,7 @@ const state = {
     active_preset: "software_dev",
   },
 };
+localStorage.setItem("crewforge_client_id", state.clientId);
 localStorage.setItem("adk_session_id", state.sessionId);
 
 const els = {
@@ -511,7 +513,6 @@ function bindEvents() {
     } else {
       delete state.byokKeys[chosenProvider];
     }
-    sessionStorage.setItem("crewforge_byok_map", JSON.stringify(state.byokKeys));
     if (keyVal) {
       els.statusText.textContent = `BYOK · ${chosenProvider}`;
       els.statusBadge.className = "status-pill ok";
@@ -1082,6 +1083,7 @@ async function onSendMessage(e) {
     const devProv = state.settings.dev_provider || activeProv;
     const headers = {
       "Content-Type": "application/json",
+      "X-User-Id": state.clientId,
       "X-LLM-Provider": activeProv,
       "X-Dev-Provider": devProv,
     };
@@ -1147,7 +1149,9 @@ function updateTokenSummaryPill() {
 
 async function loadSessions() {
   try {
-    const res = await fetch("/api/sessions");
+    const res = await fetch("/api/sessions", {
+      headers: { "X-User-Id": state.clientId },
+    });
     const data = await res.json();
     const sessions = data.sessions || [];
     if (!sessions.length) {
@@ -1165,7 +1169,10 @@ async function loadSessions() {
       li.querySelector(".session-preview").addEventListener("click", () => openSavedSession(s.session_id));
       li.querySelector(".session-del").addEventListener("click", async (e) => {
         e.stopPropagation();
-        await fetch(`/api/sessions/${encodeURIComponent(s.session_id)}`, { method: "DELETE" });
+        await fetch(`/api/sessions/${encodeURIComponent(s.session_id)}`, {
+          method: "DELETE",
+          headers: { "X-User-Id": state.clientId },
+        });
         loadSessions();
       });
       els.sessionList.appendChild(li);
@@ -1176,7 +1183,9 @@ async function loadSessions() {
 }
 
 async function openSavedSession(sessionId) {
-  const res = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}`);
+  const res = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}`, {
+    headers: { "X-User-Id": state.clientId },
+  });
   const data = await res.json();
   if (data.status !== "success") return;
   state.sessionId = sessionId;

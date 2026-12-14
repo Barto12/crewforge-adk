@@ -178,7 +178,21 @@ _byok_run_lock = asyncio.Lock()
 
 MAX_UPLOAD_BYTES = 15 * 1024 * 1024
 MAX_ZIP_UNCOMPRESSED_BYTES = 50 * 1024 * 1024
+MAX_PROJECT_STORAGE_BYTES = 50 * 1024 * 1024
 MAX_ZIP_FILES = 500
+
+
+def _dir_size_bytes(path: Path) -> int:
+    total = 0
+    if not path.exists():
+        return 0
+    for item in path.rglob("*"):
+        if item.is_file():
+            try:
+                total += item.stat().st_size
+            except OSError:
+                pass
+    return total
 
 
 @app.middleware("http")
@@ -201,7 +215,19 @@ async def security_and_auth_middleware(request: Request, call_next: Any) -> Any:
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
     response.headers.setdefault("Referrer-Policy", "no-referrer")
-    response.headers.setdefault("Content-Security-Policy", "frame-ancestors 'self'")
+    response.headers.setdefault(
+        "Content-Security-Policy",
+        (
+            "default-src 'self'; "
+            "script-src 'self'; "
+            "style-src 'self' 'unsafe-inline'; "
+            "img-src 'self' data:; "
+            "connect-src 'self'; "
+            "object-src 'none'; "
+            "base-uri 'self'; "
+            "frame-ancestors 'self'"
+        ),
+    )
     return response
 
 
@@ -511,6 +537,12 @@ async def upload_project_file(file: UploadFile = File(...)) -> dict[str, Any]:
         raise HTTPException(status_code=413, detail="El archivo supera el límite de 15 MB.")
 
     root = team_config.get_workspace_dir().resolve()
+    current_usage = await asyncio.to_thread(_dir_size_bytes, root / "uploads")
+    if current_usage + len(data) > MAX_PROJECT_STORAGE_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail="El proyecto superó el límite de almacenamiento de archivos subidos (50 MB).",
+        )
     if safe_name.lower().endswith(".zip"):
         try:
             res = await asyncio.to_thread(_extract_safe_zip, data, root)
@@ -584,10 +616,17 @@ async def get_team() -> dict[str, Any]:
 
 
 @app.get("/api/sessions")
-async def list_saved_sessions(user_id: str = "local-user") -> dict[str, Any]:
+async def list_saved_sessions(
+    user_id: str | None = None,
+    x_goog_authenticated_user_email: str | None = Header(default=None),
+    x_user_id: str | None = Header(default=None),
+) -> dict[str, Any]:
+    effective_uid = _resolve_user_id(
+        x_goog_authenticated_user_email, x_user_id, fallback=user_id or "local-user"
+    )
     try:
         svc = get_session_service()
-        resp = await svc.list_sessions(app_name="dev_team", user_id=user_id)
+        resp = await svc.list_sessions(app_name="dev_team", user_id=effective_uid)
         sessions_out: list[dict[str, Any]] = []
         for s in sorted(
             resp.sessions,
@@ -607,11 +646,19 @@ async def list_saved_sessions(user_id: str = "local-user") -> dict[str, Any]:
 
 
 @app.get("/api/sessions/{session_id}")
-async def get_saved_session(session_id: str, user_id: str = "local-user") -> dict[str, Any]:
+async def get_saved_session(
+    session_id: str,
+    user_id: str | None = None,
+    x_goog_authenticated_user_email: str | None = Header(default=None),
+    x_user_id: str | None = Header(default=None),
+) -> dict[str, Any]:
+    effective_uid = _resolve_user_id(
+        x_goog_authenticated_user_email, x_user_id, fallback=user_id or "local-user"
+    )
     try:
         svc = get_session_service()
         session = await svc.get_session(
-            app_name="dev_team", user_id=user_id, session_id=session_id
+            app_name="dev_team", user_id=effective_uid, session_id=session_id
         )
         if session is None:
             return {"status": "not_found", "messages": []}
@@ -625,10 +672,18 @@ async def get_saved_session(session_id: str, user_id: str = "local-user") -> dic
 
 
 @app.delete("/api/sessions/{session_id}")
-async def delete_saved_session(session_id: str, user_id: str = "local-user") -> dict[str, Any]:
+async def delete_saved_session(
+    session_id: str,
+    user_id: str | None = None,
+    x_goog_authenticated_user_email: str | None = Header(default=None),
+    x_user_id: str | None = Header(default=None),
+) -> dict[str, Any]:
+    effective_uid = _resolve_user_id(
+        x_goog_authenticated_user_email, x_user_id, fallback=user_id or "local-user"
+    )
     try:
         svc = get_session_service()
-        await svc.delete_session(app_name="dev_team", user_id=user_id, session_id=session_id)
+        await svc.delete_session(app_name="dev_team", user_id=effective_uid, session_id=session_id)
         return {"status": "success", "session_id": session_id}
     except Exception as exc:
         return {"status": "error", "message": str(exc)}
@@ -868,7 +923,12 @@ async def chat_stream(
     x_llm_base_url: str | None = Header(default=None),
     x_dev_provider: str | None = Header(default=None),
     x_dev_api_key: str | None = Header(default=None),
+    x_goog_authenticated_user_email: str | None = Header(default=None),
+    x_user_id: str | None = Header(default=None),
 ) -> StreamingResponse:
+    effective_user_id = _resolve_user_id(
+        x_goog_authenticated_user_email, x_user_id, fallback=req.user_id
+    )
     async def event_generator() -> AsyncGenerator[str, None]:
         req_provider = (x_llm_provider or get_active_provider()).strip().lower()
         req_dev_provider = (x_dev_provider or get_dev_provider()).strip().lower()
@@ -947,7 +1007,7 @@ async def chat_stream(
                 last_cmd_by_agent: dict[str, str] = {}
                 try:
                     async for event in get_runner().run_async(
-                        user_id=req.user_id,
+                        user_id=effective_user_id,
                         session_id=req.session_id,
                         new_message=content,
                         abort_signal=abort_event,

@@ -2,12 +2,18 @@
 
 from __future__ import annotations
 
+import os
+import shlex
 import subprocess
+import sys
 from typing import Any
 
-from dev_team.config import get_workspace_dir, is_docker_sandbox_enabled
+from dev_team.config import IS_PRODUCTION, get_workspace_dir, is_docker_sandbox_enabled
 
 MAX_OUTPUT_CHARS = 12_000
+
+SHELL_META_CHARS = (";", "|", "&", "$", "`", ">", "<", "\n", "\r")
+ALLOWED_PROD_PYTHON_MODULES = {"pytest", "unittest", "py_compile"}
 
 BLOCKED_PATTERNS = (
     "rm -rf /",
@@ -41,6 +47,64 @@ def run_command(command: str, timeout_seconds: int = 60) -> dict[str, Any]:
 
     safe_timeout = max(5, min(timeout_seconds, 180))
     cwd = get_workspace_dir()
+
+    allow_shell_prod = os.getenv("ADK_ALLOW_SHELL_IN_PROD", "false").lower() in {"1", "true", "yes"}
+    if IS_PRODUCTION and not allow_shell_prod and not is_docker_sandbox_enabled():
+        if any(ch in command for ch in SHELL_META_CHARS):
+            return {
+                "status": "error",
+                "message": "Operadores de shell bloqueados en producción (Cloud Run).",
+            }
+        try:
+            tokens = shlex.split(command)
+        except ValueError:
+            return {"status": "error", "message": "Sintaxis de comando inválida."}
+        if not tokens:
+            return {"status": "error", "message": "Comando vacío."}
+
+        cmd_argv: list[str] | None = None
+        if tokens[0] == "pytest":
+            cmd_argv = [sys.executable, "-m", "pytest", *tokens[1:]]
+        elif (
+            tokens[0] in {"python", "python3"}
+            and len(tokens) >= 3
+            and tokens[1] == "-m"
+            and tokens[2] in ALLOWED_PROD_PYTHON_MODULES
+        ):
+            cmd_argv = [sys.executable, "-m", tokens[2], *tokens[3:]]
+
+        if cmd_argv is None:
+            return {
+                "status": "error",
+                "message": (
+                    "En producción (Cloud Run) solo se permiten comandos de verificación "
+                    "(pytest, python -m pytest, python -m unittest, python -m py_compile)."
+                ),
+            }
+
+        try:
+            completed = subprocess.run(
+                cmd_argv,
+                cwd=str(cwd),
+                shell=False,
+                capture_output=True,
+                text=True,
+                timeout=safe_timeout,
+            )
+            return {
+                "status": "success" if completed.returncode == 0 else "failed",
+                "sandbox": "prod-allowlist",
+                "exit_code": completed.returncode,
+                "stdout": completed.stdout[:MAX_OUTPUT_CHARS],
+                "stderr": completed.stderr[:MAX_OUTPUT_CHARS],
+            }
+        except subprocess.TimeoutExpired:
+            return {
+                "status": "error",
+                "message": f"El comando excedió el tiempo límite de {safe_timeout}s.",
+            }
+        except Exception as exc:
+            return {"status": "error", "message": str(exc)}
 
     if is_docker_sandbox_enabled():
         docker_cmd = [
