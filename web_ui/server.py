@@ -688,14 +688,18 @@ async def update_settings(req: SettingsRequest) -> dict[str, Any]:
         set_active_provider(req.provider)
     if req.dev_provider is not None:
         set_dev_provider(req.dev_provider)
-    if req.custom_base_url is not None and req.custom_base_url.strip():
+
+    active_prov = get_active_provider()
+    dev_prov = get_dev_provider()
+    if (
+        (active_prov == "custom" or dev_prov == "custom")
+        and req.custom_base_url is not None
+        and req.custom_base_url.strip()
+    ):
         try:
             set_custom_base_url(req.custom_base_url)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc))
-
-    active_prov = get_active_provider()
-    dev_prov = get_dev_provider()
     lead_norm = normalize_model_for_provider(req.lead_model or team_config.LEAD_MODEL, active_prov)
     dev_norm = normalize_model_for_provider(req.dev_model or team_config.DEV_MODEL, dev_prov)
 

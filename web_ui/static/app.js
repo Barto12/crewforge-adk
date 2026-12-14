@@ -65,7 +65,6 @@ const els = {
   statusBadge: document.getElementById("statusBadge"),
   statusText: document.getElementById("statusText"),
   modelBadge: document.getElementById("modelBadge"),
-  apiWarning: document.getElementById("apiWarning"),
   projectSelect: document.getElementById("projectSelect"),
   newProjectBtn: document.getElementById("newProjectBtn"),
   teamList: document.getElementById("teamList"),
@@ -434,6 +433,10 @@ function bindEvents() {
     setTimeout(() => (els.copyCodeBtn.textContent = "Copiar"), 1400);
   });
 
+  // Clic en el pill de estado abre Ajustes para configurar BYOK
+  els.statusBadge.style.cursor = "pointer";
+  els.statusBadge.addEventListener("click", () => els.settingsBtn.click());
+
   // Modal de ajustes
   const closeModal = () => els.settingsModal.classList.add("hidden");
   els.settingsBtn.addEventListener("click", () => {
@@ -468,22 +471,29 @@ function bindEvents() {
     e.preventDefault();
     const chosenProvider = els.providerSelect.value || "google";
     const chosenDevProvider = els.devProviderSelect.value || "same";
+    const body = {
+      provider: chosenProvider,
+      dev_provider: chosenDevProvider,
+      lead_model: els.leadModelInput.value.trim(),
+      dev_model: els.devModelInput.value.trim(),
+      min_request_interval_sec: parseFloat(els.intervalInput.value || "0"),
+      hitl_enabled: els.hitlCheckbox.checked,
+      docker_sandbox_enabled: els.dockerSandboxCheckbox.checked,
+      preset: els.presetSelect.value,
+    };
+    if (chosenProvider === "custom" || chosenDevProvider === "custom") {
+      body.custom_base_url = els.customBaseUrlInput.value.trim();
+    }
     const res = await fetch("/api/settings", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        provider: chosenProvider,
-        dev_provider: chosenDevProvider,
-        custom_base_url: els.customBaseUrlInput.value.trim(),
-        lead_model: els.leadModelInput.value.trim(),
-        dev_model: els.devModelInput.value.trim(),
-        min_request_interval_sec: parseFloat(els.intervalInput.value || "0"),
-        hitl_enabled: els.hitlCheckbox.checked,
-        docker_sandbox_enabled: els.dockerSandboxCheckbox.checked,
-        preset: els.presetSelect.value,
-      }),
+      body: JSON.stringify(body),
     });
     const data = await res.json();
+    if (!res.ok) {
+      appendErrorMessage(data.detail || data.message || "Error al guardar los ajustes.");
+      return;
+    }
     state.settings = {
       active_provider: data.active_provider || chosenProvider,
       dev_provider: data.dev_provider || chosenProvider,
@@ -505,7 +515,6 @@ function bindEvents() {
     if (keyVal) {
       els.statusText.textContent = `BYOK · ${chosenProvider}`;
       els.statusBadge.className = "status-pill ok";
-      els.apiWarning.classList.add("hidden");
     } else {
       loadStatus();
     }
@@ -547,11 +556,9 @@ async function loadStatus() {
     if (data.api_key_configured || hasByok) {
       els.statusText.textContent = hasByok ? `BYOK · ${activeProv}` : `Listo · ${activeProv}`;
       els.statusBadge.className = "status-pill ok";
-      els.apiWarning.classList.add("hidden");
     } else {
-      els.statusText.textContent = "Sin API Key";
+      els.statusText.textContent = "Configurar API Key";
       els.statusBadge.className = "status-pill warn";
-      els.apiWarning.classList.remove("hidden");
     }
   } catch {
     els.statusText.textContent = "Sin conexión";
